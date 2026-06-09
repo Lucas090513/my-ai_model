@@ -1,0 +1,79 @@
+<!--실행했을 때 브라우저에 보여지는 부분-->
+<div>Teachable Machine Pose Model</div>
+<button type="button" onclick="init()">Start</button>
+<div><canvas id="canvas"></canvas></div>
+<div id="label-container"></div>
+
+<!--버튼을 눌렀을 때 실행되는 동작-->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+<script type="text/javascript">
+
+    const URL = "https://teachablemachine.withgoogle.com/models/LbECkHXGZ/";
+    let model, webcam, ctx, labelContainer, maxPredictions;
+    //1. 버튼을 누르면 처음 init()이 실행됩니다
+    async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+
+        maxPredictions = model.getTotalClasses();
+
+
+        const size = 200;
+        const flip = true; // whether to flip the webcam
+        webcam = new tmPose.Webcam(size, size, flip); // width, height, flip
+        await webcam.setup(); // request access to the webcam
+        await webcam.play();
+
+        //2. loop함수 동작을 예약하는 코드(화면이 갱신 된 후 loop함수 실행)
+        window.requestAnimationFrame(loop);
+
+        //3. 버튼을 클릭했을 때 동적으로 div상자를 추가함
+        const canvas = document.getElementById("canvas");
+        canvas.width = size; canvas.height = size;
+        ctx = canvas.getContext("2d");
+        labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < maxPredictions; i++) { // and class labels
+            labelContainer.appendChild(document.createElement("div"));
+        }
+    }
+    //8번
+    //4. requestAnimationFrame 예약해둔 loop함수를 실행함.
+    async function loop(timestamp) {
+        webcam.update();
+        //5. predict 함수가 호출됨
+        await predict();
+        //7. loop함수 안에서 또 다른 loop함수를 호출 에약하면서
+        // 브라우저를 끄기 전까지 계속 무한 루프를 반복함
+        window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+        //6. 모델이 웹캠의 화면을 예측하는 중요한 동작을 수행
+        const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+        // Prediction 2: run input through teachable machine classification model
+        const prediction = await model.predict(posenetOutput);
+
+        for (let i = 0; i < maxPredictions; i++) {
+            const classPrediction =
+                prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+            labelContainer.childNodes[i].innerHTML = classPrediction;
+        }
+
+        // finally draw the poses
+        drawPose(pose);
+    }
+
+    function drawPose(pose) {
+        if (webcam.canvas) {
+            ctx.drawImage(webcam.canvas, 0, 0);
+            // draw the keypoints and skeleton
+            if (pose) {
+                const minPartConfidence = 0.5;
+                tmPose.drawKeypoints(pose.keypoints, minPartConfidence, ctx);
+                tmPose.drawSkeleton(pose.keypoints, minPartConfidence, ctx);
+            }
+        }
+    }
+</script>
